@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>База данных кабелей и труб</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--primary:#1a73e8;--primary-dark:#1557b0;--bg:#f5f7fa;--card:#fff;--text:#202124;--text2:#5f6368;--border:#dadce0;--accent:#e8f0fe;--green:#0d904f;--red:#d93025}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.5}
+.header{background:linear-gradient(135deg,#1a73e8,#0d47a1);color:#fff;padding:20px 24px;box-shadow:0 2px 8px rgba(0,0,0,.15);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px}
+.header-left h1{font-size:22px;font-weight:600}
+.header-left p{font-size:13px;opacity:.85;margin-top:4px}
+.header-actions{display:flex;gap:8px}
+.btn{padding:8px 16px;border:none;border-radius:6px;font-size:13px;font-weight:600;cursor:pointer;transition:all .15s;display:inline-flex;align-items:center;gap:6px}
+.btn-primary{background:#fff;color:var(--primary)}
+.btn-primary:hover{background:var(--accent)}
+.btn-success{background:#34a853;color:#fff}
+.btn-success:hover{background:#2d8f47}
+.btn-danger{background:var(--red);color:#fff}
+.btn-danger:hover{background:#b71c1c}
+.btn-outline{background:transparent;border:1px solid rgba(255,255,255,.4);color:#fff}
+.btn-outline:hover{background:rgba(255,255,255,.15)}
+.btn-sm{padding:4px 10px;font-size:11px}
+.controls{background:var(--card);border-bottom:1px solid var(--border);padding:16px 24px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;position:sticky;top:0;z-index:10}
+.control-group{display:flex;flex-direction:column;gap:4px}
+.control-group label{font-size:11px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.5px}
+select,input[type=text],input[type=number]{padding:8px 12px;border:1px solid var(--border);border-radius:6px;font-size:14px;background:#fff;color:var(--text);min-width:160px;outline:none;transition:border .2s}
+select:focus,input:focus{border-color:var(--primary);box-shadow:0 0 0 2px var(--accent)}
+.stats-bar{padding:12px 24px;display:flex;justify-content:space-between;align-items:center;background:var(--card);border-bottom:1px solid var(--border)}
+.stats-bar .count{font-size:14px;color:var(--text2)}
+.stats-bar .count strong{color:var(--text)}
+.table-wrap{overflow-x:auto;padding:0 24px 24px}
+table{width:100%;border-collapse:collapse;background:var(--card);border-radius:8px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.08);font-size:13px}
+thead{background:#f8f9fa}
+th{padding:12px 14px;text-align:left;font-weight:600;color:var(--text2);border-bottom:2px solid var(--border);white-space:nowrap;cursor:pointer;user-select:none}
+th:hover{background:#e8eaed}
+th .sort-icon{margin-left:4px;font-size:10px;opacity:.4}
+th.sorted .sort-icon{opacity:1;color:var(--primary)}
+td{padding:10px 14px;border-bottom:1px solid #f1f3f4;vertical-align:top}
+tr:hover td{background:#f8f9fa}
+tr.expandable{cursor:pointer}
+tr.expandable:hover td{background:var(--accent)}
+.cable-type{font-weight:600;color:var(--primary)}
+.mfr-tag{display:inline-block;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:600}
+.mfr-dkc{background:#e8f5e9;color:#2e7d32}
+.mfr-kvt{background:#e3f2fd;color:#1565c0}
+.mfr-prom{background:#fff3e0;color:#e65100}
+.mfr-ieek{background:#f3e5f5;color:#7b1fa2}
+.mfr-zeta{background:#fce4ec;color:#c62828}
+.mfr-metal{background:#eceff1;color:#455a64}
+.pipe-details{display:none;padding:8px 14px;background:#f8f9fa;border-top:2px solid var(--border)}
+.pipe-details.show{display:table-row}
+.pipe-card{display:inline-block;background:#fff;border:1px solid var(--border);border-radius:6px;padding:8px 12px;margin:4px;font-size:12px;min-width:180px;vertical-align:top}
+.pipe-card .pipe-name{font-weight:600;color:var(--primary);margin-bottom:4px}
+.pipe-card .pipe-row{display:flex;justify-content:space-between;gap:8px}
+.pipe-card .pipe-label{color:var(--text2)}
+.pipe-card .pipe-value{font-weight:500}
+.pagination{display:flex;justify-content:center;align-items:center;gap:8px;padding:16px 24px}
+.pagination button{padding:6px 14px;border:1px solid var(--border);border-radius:4px;background:#fff;cursor:pointer;font-size:13px}
+.pagination button:hover:not(:disabled){background:var(--accent)}
+.pagination button:disabled{opacity:.4;cursor:default}
+.pagination button.active{background:var(--primary);color:#fff;border-color:var(--primary)}
+.pagination .page-info{font-size:13px;color:var(--text2)}
+.no-results{text-align:center;padding:48px 24px;color:var(--text2);font-size:16px}
+.mobile-hint{display:none;font-size:11px;color:var(--text2);padding:4px 24px}
+.actions-cell{white-space:nowrap}
+.actions-cell .btn{margin-right:4px}
+/* Modal */
+.modal-overlay{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.5);z-index:1000;justify-content:center;align-items:flex-start;padding:40px 20px;overflow-y:auto}
+.modal-overlay.active{display:flex}
+.modal{background:#fff;border-radius:12px;width:100%;max-width:800px;box-shadow:0 8px 32px rgba(0,0,0,.2);animation:modalIn .2s ease}
+@keyframes modalIn{from{opacity:0;transform:translateY(-20px)}to{opacity:1;transform:translateY(0)}}
+.modal-header{padding:20px 24px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center}
+.modal-header h2{font-size:18px}
+.modal-close{background:none;border:none;font-size:24px;cursor:pointer;color:var(--text2);padding:4px 8px;border-radius:4px}
+.modal-close:hover{background:var(--bg)}
+.modal-body{padding:24px}
+.modal-footer{padding:16px 24px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:8px}
+.form-row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:12px}
+.form-row.four{grid-template-columns:1fr 1fr 1fr 1fr}
+.form-group{display:flex;flex-direction:column;gap:4px}
+.form-group label{font-size:12px;font-weight:600;color:var(--text2)}
+.form-group input,.form-group select{width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:6px;font-size:13px}
+.pipes-section{margin-top:16px;border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.pipes-section-header{background:#f8f9fa;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;font-weight:600;font-size:14px}
+.pipe-entry{padding:12px 16px;border-top:1px solid var(--border);background:#fafbfc}
+.pipe-entry-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.pipe-entry-header span{font-weight:600;color:var(--primary);font-size:13px}
+.btn-remove-pipe{background:none;border:none;color:var(--red);cursor:pointer;font-size:18px;padding:2px 6px;border-radius:4px}
+.btn-remove-pipe:hover{background:#fce4ec}
+.toast{position:fixed;bottom:24px;right:24px;background:#323232;color:#fff;padding:12px 20px;border-radius:8px;font-size:14px;z-index:2000;animation:toastIn .3s ease;display:none}
+.toast.show{display:block}
+@keyframes toastIn{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+.btn-reset{background:#ea4335;color:#fff}
+.btn-reset:hover{background:#c5221f}
+.calc-bar{background:var(--card);border-bottom:1px solid var(--border);margin:0 24px;border-radius:8px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.calc-toggle{padding:14px 20px;display:flex;justify-content:space-between;align-items:center;cursor:pointer;font-weight:600;font-size:14px;color:var(--primary);user-select:none}
+.calc-toggle:hover{background:var(--accent)}
+.calc-arrow{transition:transform .2s;font-size:12px}
+.calc-arrow.open{transform:rotate(180deg)}
+.calc-content{display:none;padding:0 20px 20px}
+.calc-content.open{display:block}
+.calc-row{display:grid;grid-template-columns:1fr 1.5fr 0.8fr 1.5fr;gap:16px;align-items:end}
+.calc-result{display:flex;gap:16px}
+.calc-result-item{display:flex;flex-direction:column;gap:2px;background:var(--accent);padding:10px 14px;border-radius:8px;min-width:100px}
+.calc-label{font-size:11px;font-weight:600;color:var(--text2);text-transform:uppercase}
+.calc-value{font-size:18px;font-weight:700;color:var(--primary)}
+.calc-value.green{color:var(--green)}
+@media(max-width:768px){
+  .controls{padding:12px 16px;gap:8px}
+  .control-group{min-width:100%}
+  select,input[type=text]{min-width:100%}
+  .header{padding:16px}
+  .header h1{font-size:18px}
+  .table-wrap{padding:0 8px 16px}
+  th,td{padding:8px 10px;font-size:12px}
+  .mobile-hint{display:block}
+  .pipe-card{min-width:100%;margin:4px 0}
+  .form-row{grid-template-columns:1fr}
+  .form-row.four{grid-template-columns:1fr 1fr}
+  .modal{margin:10px}
+  .calc-bar{margin:0 8px}
+  .calc-row{grid-template-columns:1fr;gap:10px}
+  .calc-result{flex-direction:column;gap:8px}
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-left">
+    <h1>База данных кабелей и электротехнических труб</h1>
+    <p>Подбор защитных труб для кабелей по производителю, типу кабеля и сечению</p>
+  </div>
+  <div class="header-actions">
+    <button class="btn btn-primary" onclick="openAddModal()">+ Добавить кабель</button>
+    <button class="btn btn-outline" onclick="exportCSV()">⬇ Скачать CSV</button>
+  </div>
+</div>
+
+<div class="controls">
+  <div class="control-group">
+    <label>Тип кабеля</label>
+    <select id="filterCable"><option value="">Все типы</option></select>
+  </div>
+  <div class="control-group">
+    <label>Производитель труб</label>
+    <select id="filterMfr"><option value="">Все производители</option></select>
+  </div>
+  <div class="control-group">
+    <label>Сечение, мм²</label>
+    <select id="filterCS"><option value="">Все сечения</option></select>
+  </div>
+  <div class="control-group">
+    <label>Кол-во жил</label>
+    <select id="filterCores"><option value="">Все</option></select>
+  </div>
+  <div class="control-group">
+    <label>Поиск</label>
+    <input type="text" id="searchBox" placeholder="Введите значение...">
+  </div>
+  <div class="control-group" style="justify-content:flex-end">
+    <label>&nbsp;</label>
+    <div style="display:flex;gap:8px">
+      <button class="btn btn-sm btn-reset" onclick="resetFilters()">Сбросить</button>
+    </div>
+  </div>
+</div>
+
+<div class="stats-bar">
+  <div class="count">Найдено: <strong id="resultCount">0</strong> записей</div>
+  <div class="count" id="pageInfo"></div>
+</div>
+<div class="mobile-hint">Нажмите на строку для просмотра труб</div>
+
+<!-- Calculator -->
+<div class="calc-bar" id="calcBar">
+  <div class="calc-toggle" onclick="toggleCalc()">
+    <span>🧮 Калькулятор кабеля</span>
+    <span class="calc-arrow" id="calcArrow">▾</span>
+  </div>
+  <div class="calc-content" id="calcContent">
+    <div class="calc-row">
+      <div class="form-group">
+        <label>Тип кабеля</label>
+        <select id="calcCable" onchange="updateCalcCores()">
+          <option value="">Выберите...</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Жилы x Сечение</label>
+        <select id="calcEntry" onchange="calcUpdate()">
+          <option value="">Сначала выберите тип</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Длина, м</label>
+        <input type="number" id="calcLength" placeholder="100" min="0" step="1" oninput="calcUpdate()">
+      </div>
+      <div class="calc-result">
+        <div class="calc-result-item">
+          <span class="calc-label">Масса кабеля</span>
+          <span class="calc-value" id="calcWeightKg">—</span>
+        </div>
+        <div class="calc-result-item">
+          <span class="calc-label">Диаметр</span>
+          <span class="calc-value" id="calcDiam">—</span>
+        </div>
+        <div class="calc-result-item">
+          <span class="calc-label">Масса 1 м</span>
+          <span class="calc-value" id="calcWeight1m">—</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr>
+      <th data-col="cable_type">Тип кабеля <span class="sort-icon">⇅</span></th>
+      <th data-col="cores">Жилы <span class="sort-icon">⇅</span></th>
+      <th data-col="cross_section">Сечение, мм² <span class="sort-icon">⇅</span></th>
+      <th data-col="outer_diameter">Диаметр, мм <span class="sort-icon">⇅</span></th>
+      <th data-col="weight">Масса, кг/км <span class="sort-icon">⇅</span></th>
+      <th data-col="manufacturer">Производитель <span class="sort-icon">⇅</span></th>
+      <th>Трубы</th>
+      <th>Действия</th>
+    </tr>
+  </thead>
+  <tbody id="tableBody"></tbody>
+</table>
+</div>
+
+<div class="pagination" id="pagination"></div>
+
+<!-- Edit/Add Modal -->
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="modalTitle">Добавить кабель</h2>
+      <button class="modal-close" onclick="closeModal()">&times;</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="editIndex" value="-1">
+      <div class="form-row">
+        <div class="form-group">
+          <label>Тип кабеля</label>
+          <select id="fCableType">
+            <option>КВВГнг(А)-LS</option>
+            <option>КВВГЭнг(А)-LS</option>
+            <option>МКЭШВнг(А)-LS</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Кол-во жил</label>
+          <input type="text" id="fCores" placeholder="напр. 4">
+        </div>
+        <div class="form-group">
+          <label>Сечение, мм²</label>
+          <input type="text" id="fCrossSection" placeholder="напр. 0.75">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Наружный диаметр кабеля, мм</label>
+          <input type="text" id="fOuterD" placeholder="напр. 10.40">
+        </div>
+        <div class="form-group">
+          <label>Масса кабеля, кг/км</label>
+          <input type="text" id="fWeight" placeholder="напр. 172">
+        </div>
+        <div class="form-group">
+          <label>Производитель труб</label>
+          <select id="fMfr">
+            <option>DKC</option><option>КВТ</option><option>Промрукав</option>
+            <option>iEK</option><option>ЗЭТА</option><option>Металлические</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="pipes-section">
+        <div class="pipes-section-header">
+          <span>Трубы (варианты подбора)</span>
+          <button class="btn btn-sm btn-success" onclick="addPipeEntry()">+ Добавить трубу</button>
+        </div>
+        <div id="pipesContainer"></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" style="color:var(--text2);border-color:var(--border)" onclick="closeModal()">Отмена</button>
+      <button class="btn btn-success" onclick="saveEntry()">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="data.js"></script>
+<script>
+const ROWS_PER_PAGE = 50;
+let filtered = [];
+let currentPage = 1;
+let sortCol = '';
+let sortDir = 1;
+
+const MFR_CLASSES = {
+  'DKC': 'mfr-dkc', 'КВТ': 'mfr-kvt', 'Промрукав': 'mfr-prom',
+  'iEK': 'mfr-ieek', 'ЗЭТА': 'mfr-zeta', 'Металлические': 'mfr-metal'
+};
+
+const STORAGE_KEY = 'kabel_user_data';
+const DELETED_KEY = 'kabel_deleted';
+let DB = [];
+
+function loadData() {
+  DB = CABLE_DB.map((e, i) => ({...e, _src: 'db', _id: i}));
+  const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+  const deleted = JSON.parse(localStorage.getItem(DELETED_KEY) || '[]');
+  saved.forEach(e => { e._src = 'user'; DB.push(e); });
+  DB = DB.filter(e => e._src === 'user' || !deleted.includes(e._id));
+}
+
+function saveUserData() {
+  const userEntries = DB.filter(e => e._src === 'user');
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(userEntries));
+}
+
+function saveDeleted() {
+  const deleted = DB.filter(e => e._src === 'db' && e._deleted).map(e => e._id);
+  localStorage.setItem(DELETED_KEY, JSON.stringify(deleted));
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+function init() {
+  loadData();
+  rebuildFilters();
+  initCalc();
+  document.getElementById('filterCable').addEventListener('change', applyFilters);
+  document.getElementById('filterMfr').addEventListener('change', applyFilters);
+  document.getElementById('filterCS').addEventListener('change', applyFilters);
+  document.getElementById('filterCores').addEventListener('change', applyFilters);
+  document.getElementById('searchBox').addEventListener('input', applyFilters);
+  document.querySelectorAll('th[data-col]').forEach(th => {
+    th.addEventListener('click', () => {
+      const col = th.dataset.col;
+      if (sortCol === col) sortDir *= -1;
+      else { sortCol = col; sortDir = 1; }
+      document.querySelectorAll('th').forEach(t => t.classList.remove('sorted'));
+      th.classList.add('sorted');
+      applyFilters();
+    });
+  });
+  applyFilters();
+}
+
+function rebuildFilters() {
+  const active = DB.filter(e => !e._deleted);
+  const cableTypes = [...new Set(active.map(e => e.cable_type))].sort();
+  const mfrs = [...new Set(active.map(e => e.manufacturer))].sort();
+  const css = [...new Set(active.map(e => e.cross_section))].sort((a,b) => parseFloat(a)-parseFloat(b));
+  const cores = [...new Set(active.map(e => e.cores))].sort((a,b) => {
+    const na = parseFloat(a), nb = parseFloat(b);
+    if (!isNaN(na) && !isNaN(nb)) return na - nb;
+    return a.localeCompare(b);
+  });
+  setSelectOptions('filterCable', cableTypes, 'Все типы');
+  setSelectOptions('filterMfr', mfrs, 'Все производители');
+  setSelectOptions('filterCS', css, 'Все сечения');
+  setSelectOptions('filterCores', cores, 'Все');
+}
+
+function setSelectOptions(id, values, label) {
+  const sel = document.getElementById(id);
+  sel.innerHTML = '<option value="">' + label + '</option>';
+  values.forEach(v => {
+    const opt = document.createElement('option');
+    opt.value = v; opt.textContent = v;
+    sel.appendChild(opt);
+  });
+}
+
+function applyFilters() {
+  const cable = document.getElementById('filterCable').value;
+  const mfr = document.getElementById('filterMfr').value;
+  const cs = document.getElementById('filterCS').value;
+  const cores = document.getElementById('filterCores').value;
+  const search = document.getElementById('searchBox').value.toLowerCase();
+
+  filtered = DB.filter(e => {
+    if (e._deleted) return false;
+    if (cable && e.cable_type !== cable) return false;
+    if (mfr && e.manufacturer !== mfr) return false;
+    if (cs && e.cross_section !== cs) return false;
+    if (cores && e.cores !== cores) return false;
+    if (search) {
+      const hay = (e.cable_type + ' ' + e.cores + ' ' + e.cross_section + ' ' +
+                   e.outer_diameter + ' ' + e.weight + ' ' + e.manufacturer + ' ' +
+                   (e.pipes||[]).map(p => Object.values(p).join(' ')).join(' ')).toLowerCase();
+      if (!hay.includes(search)) return false;
+    }
+    return true;
+  });
+
+  if (sortCol) {
+    filtered.sort((a, b) => {
+      let va = a[sortCol] || '';
+      let vb = b[sortCol] || '';
+      const na = parseFloat(va), nb = parseFloat(vb);
+      if (!isNaN(na) && !isNaN(nb)) return (na - nb) * sortDir;
+      return va.localeCompare(vb) * sortDir;
+    });
+  }
+  currentPage = 1;
+  render();
+}
+
+function render() {
+  const total = filtered.length;
+  const totalPages = Math.ceil(total / ROWS_PER_PAGE);
+  const start = (currentPage - 1) * ROWS_PER_PAGE;
+  const page = filtered.slice(start, start + ROWS_PER_PAGE);
+  const tbody = document.getElementById('tableBody');
+  document.getElementById('resultCount').textContent = total;
+  document.getElementById('pageInfo').textContent = total > 0 ? 'Стр. ' + currentPage + ' из ' + totalPages : '';
+
+  if (total === 0) {
+    tbody.innerHTML = '<tr><td colspan="8" class="no-results">Ничего не найдено. Измените фильтры или добавьте кабель.</td></tr>';
+    document.getElementById('pagination').innerHTML = '';
+    return;
+  }
+
+  let html = '';
+  page.forEach((e, i) => {
+    const idx = start + i;
+    const mfrClass = MFR_CLASSES[e.manufacturer] || '';
+    const pipesCount = (e.pipes||[]).length;
+    const isNew = e._src === 'user';
+    const tag = isNew ? ' <span style="color:#34a853;font-size:10px;font-weight:700">★</span>' : '';
+    html += '<tr class="expandable" onclick="toggleDetail(' + idx + ')" id="row-' + idx + '">' +
+      '<td><span class="cable-type">' + esc(e.cable_type) + tag + '</span></td>' +
+      '<td>' + esc(e.cores) + '</td>' +
+      '<td>' + esc(e.cross_section) + '</td>' +
+      '<td>' + esc(e.outer_diameter) + '</td>' +
+      '<td>' + esc(e.weight) + '</td>' +
+      '<td><span class="mfr-tag ' + mfrClass + '">' + esc(e.manufacturer) + '</span></td>' +
+      '<td><span style="color:var(--text2)">' + pipesCount + ' вариантов ▾</span></td>' +
+      '<td class="actions-cell">' +
+        '<button class="btn btn-sm btn-primary" style="background:var(--primary);color:#fff" onclick="event.stopPropagation();openEditModal(' + idx + ')">✎</button>' +
+        '<button class="btn btn-sm btn-danger" onclick="event.stopPropagation();deleteEntry(' + idx + ')">✕</button>' +
+      '</td>' +
+    '</tr>' +
+    '<tr class="pipe-details" id="detail-' + idx + '">' +
+      '<td colspan="8">' +
+        '<div style="display:flex;flex-wrap:wrap;gap:8px;padding:4px 0">' +
+          (e.pipes||[]).map(p => renderPipeCard(p)).join('') +
+        '</div>' +
+      '</td>' +
+    '</tr>';
+  });
+  tbody.innerHTML = html;
+  renderPagination(totalPages);
+}
+
+function renderPipeCard(p) {
+  const fields = [
+    ['Тип', p.type], ['Номин. ∅', p.nominal_d], ['Внутр. ∅', p.inner_d],
+    ['Наруж. ∅', p.outer_d], ['Стенка', p.wall_thickness],
+    ['Код', p.code], ['Вес кг/м', p.weight_m], ['Вес кг/км', p.weight_km]
+  ];
+  return '<div class="pipe-card">' +
+    '<div class="pipe-name">' + esc(p.type) + '</div>' +
+    fields.filter(f => f[1]).map(f =>
+      '<div class="pipe-row"><span class="pipe-label">' + f[0] + ':</span><span class="pipe-value">' + esc(f[1]) + '</span></div>'
+    ).join('') +
+  '</div>';
+}
+
+function toggleDetail(idx) {
+  const el = document.getElementById('detail-' + idx);
+  if (el) el.classList.toggle('show');
+}
+
+function renderPagination(total) {
+  if (total <= 1) { document.getElementById('pagination').innerHTML = ''; return; }
+  let html = '<button ' + (currentPage===1?'disabled':'') + ' onclick="goPage(' + (currentPage-1) + ')">← Назад</button>';
+  const range = 3;
+  let pages = [];
+  for (let i = 1; i <= total; i++) {
+    if (i === 1 || i === total || (i >= currentPage - range && i <= currentPage + range)) pages.push(i);
+    else if (pages[pages.length-1] !== '...') pages.push('...');
+  }
+  pages.forEach(p => {
+    if (p === '...') html += '<span class="page-info">...</span>';
+    else html += '<button class="' + (p===currentPage?'active':'') + '" onclick="goPage(' + p + ')">' + p + '</button>';
+  });
+  html += '<button ' + (currentPage===total?'disabled':'') + ' onclick="goPage(' + (currentPage+1) + ')">Вперёд →</button>';
+  document.getElementById('pagination').innerHTML = html;
+}
+
+function goPage(p) { currentPage = p; render(); window.scrollTo(0, 200); }
+
+function resetFilters() {
+  document.getElementById('filterCable').value = '';
+  document.getElementById('filterMfr').value = '';
+  document.getElementById('filterCS').value = '';
+  document.getElementById('filterCores').value = '';
+  document.getElementById('searchBox').value = '';
+  sortCol = ''; sortDir = 1;
+  document.querySelectorAll('th').forEach(t => t.classList.remove('sorted'));
+  applyFilters();
+}
+
+// === MODAL ===
+let pipeCount = 0;
+
+function openAddModal() {
+  document.getElementById('modalTitle').textContent = 'Добавить кабель';
+  document.getElementById('editIndex').value = -1;
+  document.getElementById('fCableType').value = 'КВВГнг(А)-LS';
+  document.getElementById('fCores').value = '';
+  document.getElementById('fCrossSection').value = '';
+  document.getElementById('fOuterD').value = '';
+  document.getElementById('fWeight').value = '';
+  document.getElementById('fMfr').value = 'DKC';
+  document.getElementById('pipesContainer').innerHTML = '';
+  pipeCount = 0;
+  addPipeEntry();
+  document.getElementById('modal').classList.add('active');
+}
+
+function openEditModal(idx) {
+  const e = filtered[idx];
+  document.getElementById('modalTitle').textContent = 'Редактировать кабель';
+  document.getElementById('editIndex').value = idx;
+  document.getElementById('fCableType').value = e.cable_type;
+  document.getElementById('fCores').value = e.cores;
+  document.getElementById('fCrossSection').value = e.cross_section;
+  document.getElementById('fOuterD').value = e.outer_diameter;
+  document.getElementById('fWeight').value = e.weight;
+  document.getElementById('fMfr').value = e.manufacturer;
+  document.getElementById('pipesContainer').innerHTML = '';
+  pipeCount = 0;
+  (e.pipes||[]).forEach(p => addPipeEntry(p));
+  if (pipeCount === 0) addPipeEntry();
+  document.getElementById('modal').classList.add('active');
+}
+
+function closeModal() {
+  document.getElementById('modal').classList.remove('active');
+}
+
+function addPipeEntry(data) {
+  const id = pipeCount++;
+  const container = document.getElementById('pipesContainer');
+  const d = data || {};
+  const html = '<div class="pipe-entry" id="pipe-' + id + '">' +
+    '<div class="pipe-entry-header"><span>Труба ' + (id + 1) + '</span>' +
+    '<button class="btn-remove-pipe" onclick="removePipe(' + id + ')" title="Удалить">&times;</button></div>' +
+    '<div class="form-row">' +
+      '<div class="form-group"><label>Тип трубы</label>' +
+        '<input type="text" id="pType-' + id + '" value="' + esc(d.type||'') + '" placeholder="напр. МР"></div>' +
+      '<div class="form-group"><label>Номин. диаметр</label>' +
+        '<input type="text" id="pNomD-' + id + '" value="' + esc(d.nominal_d||'') + '" placeholder="напр. D/у15"></div>' +
+      '<div class="form-group"><label>Внутр. диаметр</label>' +
+        '<input type="text" id="pInD-' + id + '" value="' + esc(d.inner_d||'') + '"></div>' +
+    '</div>' +
+    '<div class="form-row">' +
+      '<div class="form-group"><label>Наруж. диаметр</label>' +
+        '<input type="text" id="pOutD-' + id + '" value="' + esc(d.outer_d||'') + '"></div>' +
+      '<div class="form-group"><label>Код</label>' +
+        '<input type="text" id="pCode-' + id + '" value="' + esc(d.code||'') + '"></div>' +
+      '<div class="form-group"><label>Вес кг/м</label>' +
+        '<input type="text" id="pWm-' + id + '" value="' + esc(d.weight_m||'') + '"></div>' +
+      '<div class="form-group"><label>Вес кг/км</label>' +
+        '<input type="text" id="pWkm-' + id + '" value="' + esc(d.weight_km||'') + '"></div>' +
+    '</div>' +
+  '</div>';
+  container.insertAdjacentHTML('beforeend', html);
+}
+
+function removePipe(id) {
+  const el = document.getElementById('pipe-' + id);
+  if (el) el.remove();
+}
+
+function getPipeData() {
+  const pipes = [];
+  const container = document.getElementById('pipesContainer');
+  container.querySelectorAll('.pipe-entry').forEach(el => {
+    const id = el.id.split('-')[1];
+    const type = document.getElementById('pType-' + id);
+    if (!type) return;
+    const p = {
+      type: type.value,
+      nominal_d: document.getElementById('pNomD-' + id).value,
+      inner_d: document.getElementById('pInD-' + id).value,
+      outer_d: document.getElementById('pOutD-' + id).value,
+      code: document.getElementById('pCode-' + id).value,
+      weight_m: document.getElementById('pWm-' + id).value,
+      weight_km: document.getElementById('pWkm-' + id).value
+    };
+    if (Object.values(p).some(v => v)) pipes.push(p);
+  });
+  return pipes;
+}
+
+function saveEntry() {
+  const entry = {
+    cable_type: document.getElementById('fCableType').value,
+    cores: document.getElementById('fCores').value,
+    cross_section: document.getElementById('fCrossSection').value,
+    outer_diameter: document.getElementById('fOuterD').value,
+    weight: document.getElementById('fWeight').value,
+    manufacturer: document.getElementById('fMfr').value,
+    pipes: getPipeData(),
+    source_file: 'user',
+    _src: 'user'
+  };
+
+  if (!entry.cores || !entry.cross_section) {
+    alert('Заполните хотя бы жилы и сечение!');
+    return;
+  }
+
+  const idx = parseInt(document.getElementById('editIndex').value);
+  if (idx >= 0 && filtered[idx]) {
+    const target = filtered[idx];
+    if (target._src === 'user') {
+      Object.assign(target, entry);
+    } else {
+      const newUserEntry = {...entry, _src: 'user'};
+      DB.push(newUserEntry);
+    }
+  } else {
+    DB.push(entry);
+  }
+
+  saveUserData();
+  rebuildFilters();
+  closeModal();
+  applyFilters();
+  showToast('Кабель сохранён');
+}
+
+function deleteEntry(idx) {
+  const e = filtered[idx];
+  if (!confirm('Удалить "' + e.cable_type + ' ' + e.cores + 'x' + e.cross_section + '"?')) return;
+
+  if (e._src === 'user') {
+    DB = DB.filter(x => x !== e);
+    saveUserData();
+  } else {
+    e._deleted = true;
+    saveDeleted();
+  }
+  rebuildFilters();
+  applyFilters();
+  showToast('Кабель удалён');
+}
+
+function exportCSV() {
+  const headers = ['Тип кабеля','Жилы','Сечение мм²','Диаметр мм','Масса кг/км','Производитель'];
+  const pipeHeaders = [];
+  const active = filtered.filter(e => !e._deleted);
+  if (active.length > 0) {
+    (active[0].pipes||[]).forEach((p, i) => {
+      pipeHeaders.push('Тип трубы ' + (i+1), 'Номин.∅ ' + (i+1), 'Внутр.∅ ' + (i+1), 'Наруж.∅ ' + (i+1), 'Код ' + (i+1), 'Вес кг/м ' + (i+1), 'Вес кг/км ' + (i+1));
+    });
+  }
+  const allH = headers.concat(pipeHeaders);
+  const rows = active.map(e => {
+    const base = [e.cable_type, e.cores, e.cross_section, e.outer_diameter, e.weight, e.manufacturer];
+    const pipes = [];
+    (e.pipes||[]).forEach(p => {
+      pipes.push(p.type||'', p.nominal_d||'', p.inner_d||'', p.outer_d||'', p.code||'', p.weight_m||'', p.weight_km||'');
+    });
+    return base.concat(pipes);
+  });
+  const bom = '\uFEFF';
+  const csv = bom + [allH].concat(rows).map(r => r.map(c => '"' + String(c).replace(/"/g,'""') + '"').join(';')).join('\n');
+  const blob = new Blob([csv], {type:'text/csv;charset=utf-8'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'kabel_data.csv'; a.click();
+  URL.revokeObjectURL(url);
+}
+
+function esc(s) {
+  if (!s) return '';
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// === CALCULATOR ===
+let calcOpen = false;
+
+function toggleCalc() {
+  calcOpen = !calcOpen;
+  document.getElementById('calcContent').classList.toggle('open', calcOpen);
+  document.getElementById('calcArrow').classList.toggle('open', calcOpen);
+}
+
+function initCalc() {
+  const active = DB.filter(e => !e._deleted);
+  const types = [...new Set(active.map(e => e.cable_type))].sort();
+  const sel = document.getElementById('calcCable');
+  sel.innerHTML = '<option value="">Выберите тип...</option>';
+  types.forEach(t => {
+    const opt = document.createElement('option');
+    opt.value = t; opt.textContent = t;
+    sel.appendChild(opt);
+  });
+}
+
+function updateCalcCores() {
+  const type = document.getElementById('calcCable').value;
+  const entrySel = document.getElementById('calcEntry');
+  entrySel.innerHTML = '<option value="">Выберите...</option>';
+  if (!type) return;
+
+  const active = DB.filter(e => !e._deleted && e.cable_type === type);
+  const seen = new Set();
+  active.forEach(e => {
+    const key = e.cores + '|' + e.cross_section + '|' + e.weight + '|' + e.outer_diameter;
+    if (seen.has(key)) return;
+    seen.add(key);
+    const opt = document.createElement('option');
+    opt.value = key;
+    opt.textContent = e.cores + 'x' + e.cross_section + ' мм²  (D=' + e.outer_diameter + 'мм, ' + e.weight + ' кг/км)';
+    opt.dataset.weight = e.weight;
+    opt.dataset.diameter = e.outer_diameter;
+    opt.dataset.cores = e.cores;
+    opt.dataset.cs = e.cross_section;
+    entrySel.appendChild(opt);
+  });
+  calcUpdate();
+}
+
+function calcUpdate() {
+  const entrySel = document.getElementById('calcEntry');
+  const opt = entrySel.options[entrySel.selectedIndex];
+  const length = parseFloat(document.getElementById('calcLength').value) || 0;
+
+  if (!opt || !opt.value || !opt.dataset.weight) {
+    document.getElementById('calcWeightKg').textContent = '—';
+    document.getElementById('calcDiam').textContent = '—';
+    document.getElementById('calcWeight1m').textContent = '—';
+    return;
+  }
+
+  const weightPerKm = parseFloat(opt.dataset.weight.replace(',', '.')) || 0;
+  const diameter = opt.dataset.diameter || '—';
+  const weightPerM = weightPerKm / 1000;
+  const totalWeight = weightPerM * length;
+
+  document.getElementById('calcWeightKg').textContent = totalWeight.toFixed(2) + ' кг';
+  document.getElementById('calcDiam').textContent = diameter + ' мм';
+  document.getElementById('calcWeight1m').textContent = weightPerM.toFixed(4) + ' кг/м';
+}
+
+init();
+</script>
+</body>
+</html>
